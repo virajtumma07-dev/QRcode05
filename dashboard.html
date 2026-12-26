@@ -1,0 +1,658 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VOXO | Dashboard</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 25px 16px;
+      background: #101827;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 850px;
+      margin: auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+      margin-bottom: 25px;
+    }
+
+    .logo {
+      color: #64d9c5;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 4px;
+    }
+
+    .panel {
+      background: #182438;
+      border: 1px solid #2b3b52;
+      border-radius: 15px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    h2 { font-size: 19px; margin: 0 0 18px; }
+
+    p, .muted {
+      color: #aebbd0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 7px;
+      color: #d5deeb;
+      font-size: 13px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #40516b;
+      border-radius: 8px;
+      background: #101827;
+      color: white;
+      font-size: 14px;
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+
+    button {
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 8px;
+      background: #64d9c5;
+      color: #10202b;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: .6; cursor: wait; }
+
+    .secondary {
+      background: #33445e;
+      color: white;
+    }
+
+    .danger {
+      background: #a94444;
+      color: white;
+    }
+
+    .status {
+      margin-top: 14px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #64d9c5;
+    }
+
+    .hidden { display: none; }
+
+    .custom-row {
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .custom-row button {
+      padding: 8px 12px;
+    }
+
+    .section-note {
+      margin-top: 5px;
+      font-size: 12px;
+      color: #9aabc1;
+    }
+
+    @media (max-width: 520px) {
+      .custom-row {
+        grid-template-columns: 1fr;
+      }
+
+      .panel { padding: 18px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header>
+      <div class="logo">VOXO</div>
+      <button class="danger" id="logout-button">Sign Out</button>
+    </header>
+
+    <section class="panel">
+      <h1>Business Dashboard</h1>
+      <p id="welcome">Checking login...</p>
+      <p id="role-text" class="muted"></p>
+      <div id="status" class="status" role="status"></div>
+    </section>
+
+    <!-- Business editing section -->
+    <section class="panel hidden" id="business-panel">
+      <h2>Business Details</h2>
+
+      <form id="business-form">
+        <label for="business-name">Business Name *</label>
+        <input id="business-name" required>
+
+        <label for="tagline">Business Description / Tagline</label>
+        <textarea id="tagline"
+          placeholder="Tell customers about your business"></textarea>
+
+        <label for="review-url">Google Review URL</label>
+        <input id="review-url" type="url"
+          placeholder="https://...">
+
+        <label for="phone">Phone Number</label>
+        <input id="phone" type="tel"
+          placeholder="+91...">
+
+        <label for="whatsapp">WhatsApp Number or Link</label>
+        <input id="whatsapp"
+          placeholder="+91... or https://wa.me/...">
+
+        <label for="instagram">Instagram URL</label>
+        <input id="instagram" type="url"
+          placeholder="https://instagram.com/...">
+
+        <label for="facebook">Facebook URL</label>
+        <input id="facebook" type="url"
+          placeholder="https://facebook.com/...">
+
+        <label for="youtube">YouTube URL</label>
+        <input id="youtube" type="url"
+          placeholder="https://youtube.com/...">
+
+        <label for="website">Website URL</label>
+        <input id="website" type="url"
+          placeholder="https://example.com">
+
+        <label for="maps-url">Google Maps URL</label>
+        <input id="maps-url" type="url"
+          placeholder="https://maps.google.com/...">
+
+        <label>Additional Custom Links</label>
+        <p class="section-note">
+          Add a label and URL for any other business link.
+        </p>
+
+        <div id="custom-links"></div>
+
+        <button type="button" class="secondary" id="add-link">
+          + Add Custom Link
+        </button>
+
+        <br><br>
+        <button type="submit" id="save-button">
+          Save Business Details
+        </button>
+      </form>
+
+      <div id="business-status" class="status"></div>
+    </section>
+
+    <!-- Admin section -->
+    <section class="panel hidden" id="admin-panel">
+      <h2>Admin: Create Business</h2>
+      <p>Create a business record and optionally assign its shopkeeper.</p>
+
+      <form id="create-business-form">
+        <label for="new-business-name">Business Name *</label>
+        <input id="new-business-name" required>
+
+        <label for="owner-select">Shopkeeper Account</label>
+        <select id="owner-select">
+          <option value="">No shopkeeper assigned</option>
+        </select>
+
+        <button type="submit" id="create-button">
+          Create Business
+        </button>
+      </form>
+
+      <div id="create-status" class="status"></div>
+
+      <hr style="border-color:#33445e; margin:25px 0;">
+
+      <h2>Assign Business to QR Card</h2>
+      <p>Select an existing business and one of your six printed cards.</p>
+
+      <form id="assign-form">
+        <label for="business-select">Business</label>
+        <select id="business-select" required>
+          <option value="">Select a business</option>
+        </select>
+
+        <label for="card-select">QR Card Number</label>
+        <select id="card-select" required>
+          <option value="">Select a card</option>
+          <option value="1">Card 1</option>
+          <option value="2">Card 2</option>
+          <option value="3">Card 3</option>
+          <option value="4">Card 4</option>
+          <option value="5">Card 5</option>
+          <option value="6">Card 6</option>
+        </select>
+
+        <button type="submit" id="assign-button">
+          Assign Card
+        </button>
+      </form>
+
+      <div id="assign-status" class="status"></div>
+    </section>
+
+  </main>
+
+  <script>
+    const statusBox = document.getElementById("status");
+
+    let db;
+    let currentUser;
+    let currentProfile;
+    let currentBusiness = null;
+    let allBusinesses = [];
+
+    function setStatus(id, message, isError = false) {
+      const element = document.getElementById(id);
+      element.textContent = message;
+      element.style.color = isError ? "#ff9999" : "#64d9c5";
+    }
+
+    function addCustomRow(label = "", url = "") {
+      const container = document.getElementById("custom-links");
+      const row = document.createElement("div");
+      row.className = "custom-row";
+
+      const labelInput = document.createElement("input");
+      labelInput.placeholder = "Link name";
+      labelInput.value = label;
+      labelInput.className = "custom-label";
+
+      const urlInput = document.createElement("input");
+      urlInput.placeholder = "https://example.com";
+      urlInput.value = url;
+      urlInput.className = "custom-url";
+      urlInput.type = "url";
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "danger";
+      removeButton.textContent = "Remove";
+      removeButton.addEventListener("click", () => row.remove());
+
+      row.append(labelInput, urlInput, removeButton);
+      container.appendChild(row);
+    }
+
+    function getCustomLinks() {
+      return [...document.querySelectorAll(".custom-row")]
+        .map(row => ({
+          label: row.querySelector(".custom-label").value.trim(),
+          url: row.querySelector(".custom-url").value.trim()
+        }))
+        .filter(item => item.label && item.url);
+    }
+
+    function fillBusinessForm(business) {
+      document.getElementById("business-name").value =
+        business.name || "";
+
+      document.getElementById("tagline").value =
+        business.tagline || "";
+
+      document.getElementById("review-url").value =
+        business.review_url || "";
+
+      document.getElementById("phone").value =
+        business.phone || "";
+
+      document.getElementById("whatsapp").value =
+        business.whatsapp || "";
+
+      document.getElementById("instagram").value =
+        business.instagram || "";
+
+      document.getElementById("facebook").value =
+        business.facebook || "";
+
+      document.getElementById("youtube").value =
+        business.youtube || "";
+
+      document.getElementById("website").value =
+        business.website || "";
+
+      document.getElementById("maps-url").value =
+        business.maps_url || "";
+
+      document.getElementById("custom-links").innerHTML = "";
+
+      (business.custom_links || []).forEach(item =>
+        addCustomRow(item.label, item.url)
+      );
+    }
+
+    async function loadOwnBusiness() {
+      const { data, error } = await db
+        .from("businesses")
+        .select("*")
+        .eq("owner_id", currentUser.id)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      currentBusiness = data;
+
+      if (currentBusiness) {
+        fillBusinessForm(currentBusiness);
+      } else {
+        setStatus(
+          "business-status",
+          "No business has been assigned to your account yet."
+        );
+      }
+
+      document.getElementById("business-panel")
+        .classList.remove("hidden");
+    }
+
+    async function saveBusiness(event) {
+      event.preventDefault();
+
+      const button = document.getElementById("save-button");
+      button.disabled = true;
+      button.textContent = "Saving...";
+
+      try {
+        if (!currentBusiness) {
+          throw new Error(
+            "Your admin must create and assign a business first."
+          );
+        }
+
+        const updates = {
+          name: document.getElementById("business-name").value.trim(),
+          tagline: document.getElementById("tagline").value.trim(),
+          review_url: document.getElementById("review-url").value.trim(),
+          phone: document.getElementById("phone").value.trim(),
+          whatsapp: document.getElementById("whatsapp").value.trim(),
+          instagram: document.getElementById("instagram").value.trim(),
+          facebook: document.getElementById("facebook").value.trim(),
+          youtube: document.getElementById("youtube").value.trim(),
+          website: document.getElementById("website").value.trim(),
+          maps_url: document.getElementById("maps-url").value.trim(),
+          custom_links: getCustomLinks()
+        };
+
+        if (!updates.name) {
+          throw new Error("Business name is required.");
+        }
+
+        const { data, error } = await db
+          .from("businesses")
+          .update(updates)
+          .eq("id", currentBusiness.id)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        currentBusiness = data;
+
+        setStatus("business-status", "Business details saved successfully.");
+
+      } catch (error) {
+        setStatus("business-status", error.message, true);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Save Business Details";
+      }
+    }
+
+    async function loadAdminData() {
+      const { data: profiles, error: profileError } = await db
+        .from("profiles")
+        .select("id,email")
+        .order("email");
+
+      if (profileError) throw profileError;
+
+      const ownerSelect = document.getElementById("owner-select");
+      ownerSelect.innerHTML =
+        '<option value="">No shopkeeper assigned</option>';
+
+      (profiles || []).forEach(profile => {
+        if (profile.id === currentUser.id) return;
+
+        const option = document.createElement("option");
+        option.value = profile.id;
+        option.textContent = profile.email || profile.id;
+        ownerSelect.appendChild(option);
+      });
+
+      await refreshBusinessList();
+      document.getElementById("admin-panel")
+        .classList.remove("hidden");
+    }
+
+    async function refreshBusinessList() {
+      const { data, error } = await db
+        .from("businesses")
+        .select("id,name,owner_id")
+        .order("name");
+
+      if (error) throw error;
+
+      allBusinesses = data || [];
+
+      const select = document.getElementById("business-select");
+      select.innerHTML =
+        '<option value="">Select a business</option>';
+
+      allBusinesses.forEach(business => {
+        const option = document.createElement("option");
+        option.value = business.id;
+        option.textContent = business.name;
+        select.appendChild(option);
+      });
+    }
+
+    async function createBusiness(event) {
+      event.preventDefault();
+
+      const button = document.getElementById("create-button");
+      button.disabled = true;
+
+      try {
+        const name = document
+          .getElementById("new-business-name").value.trim();
+
+        const ownerId = document.getElementById("owner-select").value;
+
+        if (!name) throw new Error("Enter a business name.");
+
+        const newRecord = {
+          name,
+          owner_id: ownerId || null
+        };
+
+        const { error } = await db
+          .from("businesses")
+          .insert(newRecord);
+
+        if (error) throw error;
+
+        document.getElementById("create-business-form").reset();
+
+        await refreshBusinessList();
+
+        setStatus("create-status", "Business created successfully.");
+
+      } catch (error) {
+        setStatus("create-status", error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function assignCard(event) {
+      event.preventDefault();
+
+      const button = document.getElementById("assign-button");
+      button.disabled = true;
+
+      try {
+        const businessId =
+          document.getElementById("business-select").value;
+
+        const cardNo = Number(
+          document.getElementById("card-select").value
+        );
+
+        if (!businessId || !cardNo) {
+          throw new Error("Select a business and card.");
+        }
+
+        // A business can only be assigned to one card.
+        const { data: existing, error: lookupError } = await db
+          .from("cards")
+          .select("card_no")
+          .eq("business_id", businessId)
+          .maybeSingle();
+
+        if (lookupError) throw lookupError;
+
+        if (existing && existing.card_no !== cardNo) {
+          throw new Error(
+            "This business is already assigned to Card " +
+            existing.card_no + "."
+          );
+        }
+
+        // Clear the old assignment from this card first.
+        const { error: clearError } = await db
+          .from("cards")
+          .update({ business_id: null })
+          .eq("card_no", cardNo);
+
+        if (clearError) throw clearError;
+
+        const { error: assignError } = await db
+          .from("cards")
+          .update({ business_id: businessId })
+          .eq("card_no", cardNo);
+
+        if (assignError) throw assignError;
+
+        setStatus(
+          "assign-status",
+          "Business successfully assigned to Card " + cardNo + "."
+        );
+
+      } catch (error) {
+        setStatus("assign-status", error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function startDashboard() {
+      try {
+        if (!window.VOXO_SUPABASE_URL ||
+            !window.VOXO_SUPABASE_ANON_KEY ||
+            !window.supabase) {
+          throw new Error("Supabase configuration is missing.");
+        }
+
+        db = window.supabase.createClient(
+          window.VOXO_SUPABASE_URL,
+          window.VOXO_SUPABASE_ANON_KEY
+        );
+
+        const { data: authData, error: authError } =
+          await db.auth.getUser();
+
+        if (authError || !authData.user) {
+          window.location.href = "./login.html";
+          return;
+        }
+
+        currentUser = authData.user;
+
+        const { data: profile, error: profileError } = await db
+          .from("profiles")
+          .select("id,email,role")
+          .eq("id", currentUser.id)
+          .single();
+
+        if (profileError) throw profileError;
+
+        currentProfile = profile;
+
+        document.getElementById("welcome").textContent =
+          "Signed in as " + (profile.email || currentUser.email);
+
+        document.getElementById("role-text").textContent =
+          "Account type: " + profile.role;
+
+        if (profile.role === "admin") {
+          await loadAdminData();
+        }
+
+        await loadOwnBusiness();
+
+      } catch (error) {
+        statusBox.textContent = error.message;
+        statusBox.style.color = "#ff9999";
+      }
+    }
+
+    document.getElementById("add-link")
+      .addEventListener("click", () => addCustomRow());
+
+    document.getElementById("business-form")
+      .addEventListener("submit", saveBusiness);
+
+    document.getElementById("create-business-form")
+      .addEventListener("submit", createBusiness);
+
+    document.getElementById("assign-form")
+      .addEventListener("submit", assignCard);
+
+    document.getElementById("logout-button")
+      .addEventListener("click", async () => {
+        if (db) await db.auth.signOut();
+        window.location.href = "./login.html";
+      });
+
+    startDashboard();
+  </script>
+</body>
+</html>
