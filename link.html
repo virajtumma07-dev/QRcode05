@@ -1,0 +1,281 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>VOXO | Business Links</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 30px 16px;
+      background: #101827;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 430px;
+      background: #182438;
+      border: 1px solid #2b3b52;
+      border-radius: 22px;
+      padding: 30px 22px;
+      text-align: center;
+      box-shadow: 0 15px 45px rgba(0,0,0,.25);
+    }
+
+    .logo {
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 5px;
+      color: #64d9c5;
+      margin-bottom: 25px;
+    }
+
+    .business-name {
+      font-size: 27px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .description {
+      color: #aebbd0;
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 25px;
+      overflow-wrap: anywhere;
+    }
+
+    .links {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .link-button {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      background: #64d9c5;
+      color: #10202b;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: .2s;
+      overflow-wrap: anywhere;
+    }
+
+    .link-button:hover {
+      background: #8ce9d8;
+      transform: translateY(-2px);
+    }
+
+    .message {
+      color: #c4cede;
+      line-height: 1.6;
+      font-size: 14px;
+      padding: 15px 0;
+    }
+
+    .footer {
+      margin-top: 28px;
+      color: #8190a7;
+      font-size: 12px;
+      letter-spacing: 1px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+    <div class="logo">VOXO</div>
+
+    <div id="loading" class="message">
+      Loading business links...
+    </div>
+
+    <div id="business-content" class="hidden">
+      <h1 id="business-name" class="business-name"></h1>
+      <p id="description" class="description"></p>
+      <div id="links" class="links"></div>
+    </div>
+
+    <div id="error" class="message hidden"></div>
+
+    <div class="footer">POWERED BY VOXO</div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = window.VOXO_SUPABASE_URL;
+    const SUPABASE_KEY = window.VOXO_SUPABASE_ANON_KEY;
+
+    const loading = document.getElementById("loading");
+    const content = document.getElementById("business-content");
+    const errorBox = document.getElementById("error");
+
+    function showError(message) {
+      loading.classList.add("hidden");
+      content.classList.add("hidden");
+      errorBox.textContent = message;
+      errorBox.classList.remove("hidden");
+    }
+
+    function addLink(container, label, url) {
+      if (!url || typeof url !== "string") return;
+
+      let safeUrl = url.trim();
+
+      // Allow only normal web links and telephone links.
+      if (!/^(https?:\/\/|tel:)/i.test(safeUrl)) {
+        return;
+      }
+
+      const button = document.createElement("a");
+      button.className = "link-button";
+      button.textContent = label;
+      button.href = safeUrl;
+
+      if (/^https?:\/\//i.test(safeUrl)) {
+        button.target = "_blank";
+        button.rel = "noopener noreferrer";
+      }
+
+      container.appendChild(button);
+    }
+
+    async function loadBusiness() {
+      try {
+        if (!SUPABASE_URL || !SUPABASE_KEY ||
+            !window.supabase) {
+          throw new Error("VOXO configuration is missing.");
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const cardNumber = Number(params.get("c"));
+
+        if (!Number.isInteger(cardNumber) ||
+            cardNumber < 1 || cardNumber > 6) {
+          throw new Error("Invalid VOXO card number.");
+        }
+
+        const db = window.supabase.createClient(
+          SUPABASE_URL,
+          SUPABASE_KEY
+        );
+
+        // Find the business assigned to this printed card.
+        const { data: card, error: cardError } = await db
+          .from("cards")
+          .select("card_number,business_id")
+          .eq("card_number", cardNumber)
+          .maybeSingle();
+
+        if (cardError) throw cardError;
+
+        if (!card || !card.business_id) {
+          throw new Error("This business card is not set up yet.");
+        }
+
+        // Fetch the business details.
+        const { data: business, error: businessError } = await db
+          .from("businesses")
+          .select("*")
+          .eq("id", card.business_id)
+          .maybeSingle();
+
+        if (businessError) throw businessError;
+
+        if (!business) {
+          throw new Error("Business details could not be found.");
+        }
+
+        document.getElementById("business-name").textContent =
+          business.name || "Welcome";
+
+        document.getElementById("description").textContent =
+          business.description || "Connect with our business.";
+
+        const linksContainer = document.getElementById("links");
+
+        addLink(linksContainer, "⭐ Google Review",
+          business.google_url);
+
+        addLink(linksContainer, "📸 Instagram",
+          business.instagram_url);
+
+        addLink(linksContainer, "📘 Facebook",
+          business.facebook_url);
+
+        addLink(linksContainer, "▶ YouTube",
+          business.youtube_url);
+
+        addLink(linksContainer, "💬 WhatsApp",
+          business.whatsapp_url);
+
+        addLink(linksContainer, "🌐 Website",
+          business.website_url);
+
+        addLink(linksContainer, "📍 Google Maps",
+          business.maps_url);
+
+        // Display additional custom links.
+        const customLinks = Array.isArray(business.custom_links)
+          ? business.custom_links
+          : [];
+
+        customLinks.forEach((item) => {
+          if (!item) return;
+
+          const label = item.label || item.name || "Visit Link";
+          const url = item.url || item.link || "";
+
+          addLink(linksContainer, label, url);
+        });
+
+        if (linksContainer.children.length === 0) {
+          const message = document.createElement("p");
+          message.className = "message";
+          message.textContent =
+            "Business links will be available soon.";
+          linksContainer.appendChild(message);
+        }
+
+        loading.classList.add("hidden");
+        content.classList.remove("hidden");
+
+      } catch (error) {
+        console.error("VOXO error:", error);
+
+        showError(
+          error.message || "Unable to load business links."
+        );
+      }
+    }
+
+    loadBusiness();
+  </script>
+
+</body>
+</html>
