@@ -21,7 +21,7 @@
       min-height: 100vh;
       padding: 30px 16px;
       background: #101827;
-      color: #ffffff;
+      color: white;
       font-family: Arial, sans-serif;
       display: flex;
       justify-content: center;
@@ -40,11 +40,11 @@
     }
 
     .logo {
-      font-size: 25px;
+      font-size: 26px;
       font-weight: 800;
       letter-spacing: 5px;
       color: #64d9c5;
-      margin-bottom: 25px;
+      margin-bottom: 28px;
     }
 
     .business-name {
@@ -110,6 +110,7 @@
 <body>
 
   <main class="container">
+
     <div class="logo">VOXO</div>
 
     <div id="loading" class="message">
@@ -125,6 +126,7 @@
     <div id="error" class="message hidden"></div>
 
     <div class="footer">POWERED BY VOXO</div>
+
   </main>
 
   <script>
@@ -145,14 +147,13 @@
     function addLink(container, label, url) {
       if (!url || typeof url !== "string") return;
 
-      let safeUrl = url.trim();
+      const safeUrl = url.trim();
 
-      // Allow only normal web links and telephone links.
-      if (!/^(https?:\/\/|tel:)/i.test(safeUrl)) {
-        return;
-      }
+      // Accept only web links and telephone links.
+      if (!/^(https?:\/\/|tel:)/i.test(safeUrl)) return;
 
       const button = document.createElement("a");
+
       button.className = "link-button";
       button.textContent = label;
       button.href = safeUrl;
@@ -165,6 +166,22 @@
       container.appendChild(button);
     }
 
+    function makeWhatsAppUrl(value) {
+      if (!value) return "";
+
+      const input = value.trim();
+
+      if (/^https?:\/\//i.test(input)) {
+        return input;
+      }
+
+      const number = input.replace(/\D/g, "");
+
+      if (!number) return "";
+
+      return "https://wa.me/" + number;
+    }
+
     async function loadBusiness() {
       try {
         if (!SUPABASE_URL || !SUPABASE_KEY ||
@@ -172,7 +189,10 @@
           throw new Error("VOXO configuration is missing.");
         }
 
-        const params = new URLSearchParams(window.location.search);
+        const params = new URLSearchParams(
+          window.location.search
+        );
+
         const cardNumber = Number(params.get("c"));
 
         if (!Number.isInteger(cardNumber) ||
@@ -185,20 +205,22 @@
           SUPABASE_KEY
         );
 
-        // Find the business assigned to this printed card.
+        // Find the business assigned to the printed QR card.
         const { data: card, error: cardError } = await db
           .from("cards")
-          .select("card_number,business_id")
-          .eq("card_number", cardNumber)
+          .select("card_no,business_id")
+          .eq("card_no", cardNumber)
           .maybeSingle();
 
         if (cardError) throw cardError;
 
         if (!card || !card.business_id) {
-          throw new Error("This business card is not set up yet.");
+          throw new Error(
+            "This business card is not set up yet."
+          );
         }
 
-        // Fetch the business details.
+        // Fetch business information using the actual schema.
         const { data: business, error: businessError } = await db
           .from("businesses")
           .select("*")
@@ -215,51 +237,53 @@
           business.name || "Welcome";
 
         document.getElementById("description").textContent =
-          business.description || "Connect with our business.";
+          business.tagline || "Connect with our business.";
 
-        const linksContainer = document.getElementById("links");
+        const links = document.getElementById("links");
 
-        addLink(linksContainer, "⭐ Google Review",
-          business.google_url);
+        addLink(links, "⭐ Google Review", business.review_url);
 
-        addLink(linksContainer, "📸 Instagram",
-          business.instagram_url);
+        addLink(
+          links,
+          "📞 Call Us",
+          business.phone
+            ? "tel:" + business.phone.replace(/[^\d+]/g, "")
+            : ""
+        );
 
-        addLink(linksContainer, "📘 Facebook",
-          business.facebook_url);
+        addLink(
+          links,
+          "💬 WhatsApp",
+          makeWhatsAppUrl(business.whatsapp)
+        );
 
-        addLink(linksContainer, "▶ YouTube",
-          business.youtube_url);
+        addLink(links, "📸 Instagram", business.instagram);
+        addLink(links, "📘 Facebook", business.facebook);
+        addLink(links, "▶ YouTube", business.youtube);
+        addLink(links, "🌐 Website", business.website);
+        addLink(links, "📍 Google Maps", business.maps_url);
 
-        addLink(linksContainer, "💬 WhatsApp",
-          business.whatsapp_url);
-
-        addLink(linksContainer, "🌐 Website",
-          business.website_url);
-
-        addLink(linksContainer, "📍 Google Maps",
-          business.maps_url);
-
-        // Display additional custom links.
+        // Add custom links.
         const customLinks = Array.isArray(business.custom_links)
           ? business.custom_links
           : [];
 
-        customLinks.forEach((item) => {
+        customLinks.forEach(item => {
           if (!item) return;
 
-          const label = item.label || item.name || "Visit Link";
-          const url = item.url || item.link || "";
-
-          addLink(linksContainer, label, url);
+          addLink(
+            links,
+            item.label || "Visit Link",
+            item.url || ""
+          );
         });
 
-        if (linksContainer.children.length === 0) {
+        if (links.children.length === 0) {
           const message = document.createElement("p");
           message.className = "message";
           message.textContent =
             "Business links will be available soon.";
-          linksContainer.appendChild(message);
+          links.appendChild(message);
         }
 
         loading.classList.add("hidden");
@@ -279,3 +303,5 @@
 
 </body>
 </html>
+
+
