@@ -188,7 +188,7 @@
 
         if (!Number.isInteger(cardNumber) ||
             cardNumber < 1 || cardNumber > 6) {
-          throw new Error("Invalid VOXO card number.");
+          throw new Error("Invalid card number.");
         }
 
         const db = window.supabase.createClient(
